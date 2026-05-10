@@ -1,0 +1,34 @@
+{
+  "created_at": "2026-05-10T08:40:59.486532",
+  "stages": {
+    "resource_finder": {
+      "status": "completed",
+      "started_at": "2026-05-10T08:40:59.486907",
+      "completed_at": "2026-05-10T08:47:38.735737",
+      "success": true,
+      "outputs": {
+        "literature_review": "/workspaces/talkie-generalization-ff5d-codex/literature_review.md",
+        "resources_catalog": "/workspaces/talkie-generalization-ff5d-codex/resources.md",
+        "papers_dir": "/workspaces/talkie-generalization-ff5d-codex/papers",
+        "datasets_dir": "/workspaces/talkie-generalization-ff5d-codex/datasets",
+        "code_dir": "/workspaces/talkie-generalization-ff5d-codex/code"
+      }
+    },
+    "experiment_runner": {
+      "status": "completed",
+      "started_at": "2026-05-10T08:47:38.736080",
+      "completed_at": "2026-05-10T09:33:48.498158",
+      "success": true,
+      "outputs": {
+        "success": true,
+        "return_code": 0,
+        "elapsed_time": 2769.7517652511597,
+        "log_file": "/workspaces/talkie-generalization-ff5d-codex/logs/execution_codex.log",
+        "transcript_file": "/workspaces/talkie-generalization-ff5d-codex/logs/execution_codex_transcript.jsonl"
+      }
+    }
+  },
+  "current_stage": null,
+  "completed": true,
+  "completed_at": "2026-05-10T09:33:48.498829"
+}

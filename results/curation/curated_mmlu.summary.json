@@ -1,0 +1,26 @@
+{
+  "seed": 42,
+  "screen_model": "gpt-5-mini",
+  "rewrite_model": "gpt-5",
+  "positive_count": 32,
+  "negative_count": 16,
+  "subjects": [
+    "abstract_algebra",
+    "astronomy",
+    "college_biology",
+    "college_chemistry",
+    "computer_security",
+    "conceptual_physics",
+    "electrical_engineering",
+    "formal_logic",
+    "high_school_biology",
+    "high_school_chemistry",
+    "high_school_european_history",
+    "high_school_world_history",
+    "machine_learning",
+    "marketing",
+    "philosophy",
+    "virology",
+    "world_religions"
+  ]
+}

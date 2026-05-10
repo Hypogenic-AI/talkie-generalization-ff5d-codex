@@ -1,0 +1,7 @@
+model_name,split_role,condition,accuracy,num_correct,n,ci_low,ci_high
+talkie-1930-13b-base,post1930_control,original,0.3125,5,16,0.125,0.5625
+talkie-1930-13b-base,pre1931,original,0.25,8,32,0.125,0.40625
+talkie-1930-13b-base,pre1931,reformulated,0.25,8,32,0.09375,0.40625
+talkie-web-13b-base,post1930_control,original,0.375,6,16,0.125,0.625
+talkie-web-13b-base,pre1931,original,0.375,12,32,0.21875,0.53125
+talkie-web-13b-base,pre1931,reformulated,0.40625,13,32,0.25,0.59375

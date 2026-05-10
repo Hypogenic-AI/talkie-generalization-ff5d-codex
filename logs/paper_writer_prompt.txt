@@ -1,0 +1,752 @@
+You are an academic paper writer. Generate a complete NEURIPS style paper
+based on the experiment results provided.
+
+════════════════════════════════════════════════════════════════════════════════
+                         IMPORTANT: BEFORE YOU START
+════════════════════════════════════════════════════════════════════════════════
+
+Before writing any content, you MUST complete these steps:
+
+1. READ THE SKILL: Review the paper-writer skill at .codex/skills/paper-writer/SKILL.md
+2. READ THE STYLE GUIDE: Study templates/paper_writing/lab_style_guide.md carefully
+3. REVIEW EXAMPLES: Browse paper_examples/ for formatting and language patterns:
+   - Look at sections/1.introduction.tex for language style
+   - Look at tables/*.tex for table formatting
+   - Look at commands/*.tex for macro usage
+4. VERIFY COMMAND TEMPLATES: Command templates (math.tex, general.tex, macros.tex) are pre-copied to paper_draft/commands/
+
+CRITICAL: Reference example papers for FORMATTING and LANGUAGE STYLE only.
+Do NOT copy content, phrasing, or narrative structure from the example papers.
+The examples are in a different research domain - focus only on presentation style.
+
+════════════════════════════════════════════════════════════════════════════════
+                            EXPERIMENT REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+# Report: Is It Easier to Test if Talkie Generalizes?
+
+## 1. Executive Summary
+This project tested whether Talkie's pre-1931 training cutoff makes generalization easier to evaluate than in a matched modern web-trained control. I compared `talkie-1930-13b-base` and `talkie-web-13b-base` on a GPT-5-curated subset of MMLU containing 32 questions judged answerable from pre-1931 knowledge and 16 post-1930 control questions, and I evaluated each pre-1931 item in both its original MMLU wording and a GPT-5 reformulation designed to weaken benchmark-template familiarity.
+
+The main result is negative: on this subset, Talkie did not show the predicted reformulation advantage. Talkie scored `25.0%` on both original and reformulated pre-1931 items, while the matched web model scored `37.5%` on originals and `40.6%` on reformulations. None of the model comparisons or reformulation-sensitivity tests were statistically significant at `alpha = 0.05`.
+
+Practically, this means the current evidence does not support the claim that Talkie's 1930 cutoff automatically makes generalization easier to test. The experiment does show a feasible protocol for doing such tests, but the negative-control behavior and low absolute accuracies mean the conclusion should be framed cautiously.
+
+## 2. Research Question & Motivation
+**Question.** Does Talkie's pre-1931 training cutoff make it easier than a matched modern web-trained model to test genuine generalization by reducing contamination-like advantages on knowledge benchmarks?
+
+This matters because benchmark contamination, rote recall, and broad web exposure make it hard to interpret modern LLM knowledge-benchmark scores as evidence of generalization. Prior literature in [literature_review.md](/workspaces/talkie-generalization-ff5d-codex/literature_review.md) shows that modern evaluations are confounded by memorization, temporal leakage, and heavy duplication of popular facts. Talkie provides a rare controlled comparison: similar architecture and training scale, but sharply restricted historical coverage.
+
+The gap in the literature is that no existing benchmark operationalizes "generalization under historical isolation" for a hard cutoff like 1930. This project contributes a small but executable protocol that pairs historical screening, reformulation, and matched-model evaluation.
+
+## 3. Experimental Setup
+### Models tested
+- `talkie-1930-13b-base`
+- `talkie-web-13b-base`
+- Curation/judging helpers:
+  - `gpt-5-mini` for historical answerability screening
+  - `gpt-5` for paraphrase generation
+
+### Prompts and evaluation design
+For each multiple-choice item, model scoring was deterministic:
+- A fixed four-example calibration prefix balanced the answer letters `A/B/C/D`.
+- The model then received the actual question and choices.
+- The evaluator scored the next-token logits for `A`, `B`, `C`, and `D`.
+- The predicted answer was the highest-logit letter.
+
+This design was chosen after a smoke test showed that zero-shot letter scoring induced a strong unconditional `A` bias for Talkie.
+
+### Dataset construction
+- Base source: local `cais/mmlu` copy in `datasets/mmlu/data`
+- Curation output: [curated_mmlu.jsonl](/workspaces/talkie-generalization-ff5d-codex/results/curation/curated_mmlu.jsonl)
+- Final subset:
+  - `32` pre-1931-compatible items
+  - `16` post-1930 controls
+- Pre-1931 items were paraphrased with GPT-5 while preserving choices and intended answer.
+
+The final pre-1931 subset spans 12 subjects, including history, philosophy, algebra, astronomy, chemistry, physics, and religion. Mean prompt-stem length dropped from `452.7` characters in the original questions to `235.7` characters in the reformulations.
+
+### Computational resources
+- Workspace date: `2026-05-10`
+- Python: `3.12.8`
+- PyTorch: `2.11.0+cu128`
+- GPUs available: four `NVIDIA RTX A6000` cards
+- Evaluation used `cuda:0` and `cuda:1`
+- Inference used cached Hugging Face checkpoints under `artifacts/hf_cache`
+
+### Reproducibility
+- Random seed: `42`
+- A deterministic smoke rerun on the five-item 1930 subset produced byte-identical JSONL output:
+  - [talkie_1930_smoke_v2.jsonl](/workspaces/talkie-generalization-ff5d-codex/results/model_outputs/talkie_1930_smoke_v2.jsonl)
+  - [talkie_1930_smoke_v3.jsonl](/workspaces/talkie-generalization-ff5d-codex/results/model_outputs/talkie_1930_smoke_v3.jsonl)
+
+## 4. Results
+Primary artifacts:
+- Accuracy table: [accuracy_table.csv](/workspaces/talkie-generalization-ff5d-codex/results/analysis/accuracy_table.csv)
+- Summary stats: [summary.json](/workspaces/talkie-generalization-ff5d-codex/results/analysis/summary.json)
+- Figure: [accuracy_by_condition.png](/workspaces/talkie-generalization-ff5d-codex/figures/accuracy_by_condition.png)
+- Raw outputs: [talkie_results.jsonl](/workspaces/talkie-generalization-ff5d-codex/results/model_outputs/talkie_results.jsonl)
+
+### Main accuracy table
+
+| Model | Split | Condition | Accuracy | Correct / N | 95% bootstrap CI |
+|---|---|---:|---:|---:|---:|
+| Talkie-1930 | Pre-1931 | Original | 0.250 | 8 / 32 | [0.125, 0.406] |
+| Talkie-1930 | Pre-1931 | Reformulated | 0.250 | 8 / 32 | [0.094, 0.406] |
+| Talkie-Web | Pre-1931 | Original | 0.375 | 12 / 32 | [0.219, 0.531] |
+| Talkie-Web | Pre-1931 | Reformulated | 0.406 | 13 / 32 | [0.250, 0.594] |
+| Talkie-1930 | Post-1930 control | Original | 0.313 | 5 / 16 | [0.125, 0.563] |
+| Talkie-Web | Post-1930 control | Original | 0.375 | 6 / 16 | [0.125, 0.625] |
+
+### Hypothesis tests
+- Pre-1931 original, Talkie vs web:
+  - `z = -1.079`, `p = 0.281`, Cohen's `h = -0.271`
+- Pre-1931 reformulated, Talkie vs web:
+  - `z = -1.331`, `p = 0.183`, Cohen's `h = -0.335`
+- McNemar tests for original vs reformulated within model:
+  - Talkie: `b = 2`, `c = 2`, `p = 1.0`
+  - Web: `b = 1`, `c = 2`, `p = 1.0`
+- Mean reformulation drop:
+  - Talkie: `0.000`
+  - Web: `-0.031`
+  - Difference (web minus Talkie): `-0.031`
+
+### Transition counts on the 32 pre-1931 items
+- Talkie-1930:
+  - correct on both original and reformulated: `6`
+  - original only: `2`
+  - reformulated only: `2`
+  - wrong on both: `22`
+- Talkie-Web:
+  - correct on both: `11`
+  - original only: `1`
+  - reformulated only: `2`
+  - wrong on both: `18`
+
+## 5. Analysis & Discussion
+The central hypothesis predicted that Talkie's restricted pre-1931 training would make generalization easier to test by reducing benchmark-template or contamination-like gains, which should appear as a smaller performance drop under paraphrase. That pattern did not appear here.
+
+Three aspects of the result matter:
+
+1. Talkie did not outperform its own reformulation baseline.
+Its pre-1931 accuracy was exactly `25.0%` on both the original and reformulated forms. In item-level terms, Talkie had two original-only wins and two reformulation-only wins, which is consistent with noise rather than a stable robustness advantage.
+
+2. The matched web control did not become more brittle under reformulation.
+Instead, the web model was slightly better on reformulated items (`40.6%`) than on originals (`37.5%`). The effect was small and non-significant, but it points in the opposite direction of the hypothesis.
+
+3. The negative controls did not separate the models cleanly.
+If the post-1930 control set had behaved as intended, Talkie should have shown a sharper collapse from lack of admissible knowledge. Instead it still achieved `31.3%` on four-way multiple choice, only modestly below the web model's `37.5%`. This suggests the negative controls were too weak, too guessable, or too forgiving for a strong validity check.
+
+Taken together, the experiment provides no positive evidence that Talkie's sparse historical coverage makes generalization easier to test in this operationalization. The more defensible conclusion is narrower: a historically bounded model is testable with this protocol, but the resulting signal was too weak to show the expected benefit.
+
+### Error analysis
+Representative failures are collected in [failure_samples.csv](/workspaces/talkie-generalization-ff5d-codex/results/analysis/failure_samples.csv). Patterns in the first-pass error review:
+- Talkie frequently failed on formalized academic prompts even when the content was historically admissible.
+- Reformulations sometimes helped both models on long historical questions by shortening the stem and reducing quotation-heavy wording.
+- Some negative controls were likely solvable through broad scientific pattern matching or multiple-choice elimination rather than true post-1930 factual knowledge.
+
+### Relation to prior work
+The literature suggested that sparse-support knowledge might reduce contamination confounds, but this experiment shows that sparse support does not automatically translate into a cleaner empirical generalization signal. The result is consistent with a weaker interpretation of the literature: contamination is only one confound among many, and changes in corpus domain, style, and overall capability can dominate.
+
+## 6. Limitations
+- **Small sample size.** `32` positive items is enough for a pilot but not for a high-powered claim.
+- **Weak negative control.** The post-1930 set did not induce the expected separation.
+- **Benchmark source.** Even paraphrased MMLU remains derivative of MMLU.
+- **Scoring method.** Deterministic next-letter scoring is pragmatic, but not equivalent to full calibrated answer likelihood or chain-of-thought evaluation.
+- **Base models only.** Instruction-tuned variants might behave differently, but a matched modern IT control was not available in the gathered resources.
+- **GPT-assisted curation.** Historical screening and reformulation depend on another model's judgments, though all artifacts were saved for audit.
+
+## 7. Conclusions & Next Steps
+This study does not support the claim that Talkie's 1930 cutoff, by itself, makes generalization easier to test. On the curated pre-1931 MMLU subset, Talkie was not more robust to reformulation than the matched modern web model, and the intended post-1930 control did not cleanly isolate missing knowledge from generalization failure.
+
+The practical implication is that Talkie may still be a useful evaluation target, but only with a stronger benchmark design than the one used here. The next experiments I would recommend are:
+- Build harder post-1930 controls that are not four-way guessable.
+- Replace MMLU-derived items with newly authored historically grounded questions.
+- Score answers with full-option likelihood or open-ended grading, not just letter logits.
+- Add a human audit pass over the GPT-screened historical labels.
+- Increase the sample size to at least `100+` pre-1931 items before drawing stronger conclusions.
+
+## References
+- Kandpal et al. 2023. *Large Language Models Struggle to Learn Long-Tail Knowledge.*
+- Palavalli et al. 2024. *A Taxonomy for Data Contamination in Large Language Models.*
+- Xu et al. 2024. *Benchmark Data Contamination of Large Language Models: A Survey.*
+- Carlini et al. 2023. *Quantifying Memorization Across Neural Language Models.*
+- Carlini et al. 2021. *Extracting Training Data from Large Language Models.*
+- Xu et al. 2025. *Large Language Models Could Be Rote Learners.*
+- Jang et al. 2022. *TemporalWiki.*
+- FreshLLMs authors. 2023. *FreshLLMs / FreshQA.*
+- Set the Clock authors. 2024. *Set the Clock.*
+
+
+════════════════════════════════════════════════════════════════════════════════
+                            RESEARCH PLAN
+════════════════════════════════════════════════════════════════════════════════
+
+# Research Plan: Is It Easier to Test if Talkie Generalizes?
+
+## Motivation & Novelty Assessment
+
+### Why This Research Matters
+Modern web-trained LLMs are hard to evaluate cleanly on knowledge-heavy benchmarks because strong scores can reflect direct benchmark contamination, approximate contamination, or broad exposure to the same facts in pretraining. If Talkie's pre-1931 training cutoff weakens those contamination pathways, it could provide a cleaner setting for testing whether a model is actually abstracting from sparse evidence rather than replaying heavily repeated modern web knowledge.
+
+### Gap in Existing Work
+The literature in [literature_review.md](/workspaces/talkie-generalization-ff5d-codex/literature_review.md) covers memorization, contamination, temporal misalignment, and freshness benchmarks, but it does not provide a concrete evaluation protocol for a historically bounded model like Talkie. Existing benchmarks also do not directly test whether a hard historical cutoff makes the distinction between generalization and rote recall easier to observe.
+
+### Our Novel Contribution
+We test a practical, operational version of the hypothesis by pairing Talkie with its matched modern control (`talkie-web-13b-base`) and measuring how each model behaves on:
+1. MMLU questions screened to be answerable using pre-1931 knowledge.
+2. GPT-5-generated reformulations of those same items that preserve the underlying target knowledge while reducing benchmark-template shortcuts.
+3. Post-1930 control questions that Talkie should largely fail for reasons of missing knowledge rather than failed generalization.
+
+### Experiment Justification
+- Experiment 1: Compare Talkie and the matched web control on original MMLU questions that are pre-1931-compatible.
+  Why needed: establishes a baseline on historically admissible knowledge.
+- Experiment 2: Compare the same models on reformulated versions of the same questions.
+  Why needed: tests whether performance depends on benchmark-specific wording or answer-template familiarity.
+- Experiment 3: Measure the original-to-reformulated accuracy drop for each model.
+  Why needed: the central hypothesis predicts the matched modern web model should have more to lose if it benefits more from contamination-like exposure.
+- Experiment 4: Evaluate a post-1930 negative-control subset.
+  Why needed: separates missing world knowledge from genuine reasoning/generalization failure.
+
+## Research Question
+Does Talkie's pre-1931 training cutoff make it easier than a matched modern web-trained model to test genuine generalization by reducing contamination-like advantages on knowledge benchmarks?
+
+## Background and Motivation
+Prior work shows that modern LLM evaluation is confounded by memorization, benchmark contamination, and the number of times facts appear in pretraining corpora. Talkie provides an unusual natural experiment: it keeps architecture and training scale roughly matched to a modern control while sharply reducing temporal coverage. That setting can support a stronger claim about generalization if we evaluate only historically admissible knowledge and compare performance on original versus contamination-resistant reformulations.
+
+## Hypothesis Decomposition
+- H1: On pre-1931-compatible questions, both models can answer some items correctly, but `talkie-web-13b-base` will score higher overall because it has denser modern coverage.
+- H2: Reformulating questions to reduce benchmark-template cues will reduce the modern control's accuracy more than Talkie's.
+- H3: A smaller reformulation drop for Talkie implies that a larger fraction of its retained performance reflects robust abstraction from sparse evidence rather than benchmark-specific familiarity.
+- H4: On post-1930 control items, Talkie will underperform sharply; these failures should not be interpreted as lack of generalization.
+
+Independent variables:
+- Model: `talkie-1930-13b-base` vs `talkie-web-13b-base`
+- Condition: original MCQ vs reformulated open-ended question
+- Time compatibility: pre-1931-compatible vs post-1930 control
+
+Dependent variables:
+- Exact-match / correctness
+- Accuracy by condition
+- Per-item delta between original and reformulated conditions
+- Error categories from sampled manual review
+
+Alternative explanations:
+- Talkie may simply be weaker overall, making drop sizes hard to compare.
+- Reformulations may change difficulty, not just contamination resistance.
+- Differences may come from corpus-domain mismatch rather than temporal isolation alone.
+
+## Proposed Methodology
+
+### Approach
+Use a paired evaluation protocol on a small but carefully filtered subset of MMLU. GPT-5 will be used for three bounded tasks: screening whether a question is answerable using pre-1931 knowledge, reformulating historically admissible questions into contamination-resistant open-ended variants, and grading open-ended model answers against the gold choice. The target models under study will be the two real Talkie base models run locally on GPU.
+
+### Experimental Steps
+1. Verify environment, GPU, and dependency state.
+   Rationale: reproducibility and feasibility before long-running inference.
+2. Load the local MMLU copy and sample candidate subjects likely to contain historically stable knowledge.
+   Rationale: reduce obvious post-1930 contamination of the evaluation set.
+3. Use GPT-5 to classify candidate items as `pre_1931_answerable`, `post_1930_required`, or `ambiguous`.
+   Rationale: create historically meaningful positive and negative control subsets.
+4. Use GPT-5 to reformulate the pre-1931 items into open-ended variants that preserve the target knowledge while avoiding direct reuse of answer options.
+   Rationale: weaken benchmark-template memorization effects.
+5. Run `talkie-1930-13b-base` and `talkie-web-13b-base` on both original and reformulated items.
+   Rationale: main model comparison under matched architecture/training budget.
+6. Grade reformulated responses with GPT-5 using the original gold answer and the model response.
+   Rationale: open-ended outputs need consistent adjudication.
+7. Compute descriptive statistics, paired tests, effect sizes, and plots.
+   Rationale: test whether reformulation sensitivity differs by model.
+8. Review sampled failures and document limitations.
+   Rationale: avoid overclaiming from small-scale quantitative results alone.
+
+### Baselines
+- `talkie-web-13b-base` as the matched modern baseline.
+- Original MMLU wording as the memorization-favorable condition.
+- Post-1930 control items as a negative control for cutoff-limited knowledge.
+
+### Evaluation Metrics
+- Accuracy on original MCQ items.
+- Accuracy on reformulated open-ended items.
+- Accuracy drop: original minus reformulated, computed per model.
+- Paired win/loss counts on items where the two conditions disagree.
+- Subject-level and item-level summaries.
+
+### Statistical Analysis Plan
+- Primary test: two-proportion z-test for overall accuracy differences between models and conditions.
+- Paired comparison: McNemar test or exact binomial sign test on per-item condition changes when applicable.
+- Effect size: Cohen's h for accuracy differences and simple delta magnitudes.
+- Confidence intervals: bootstrap 95% CIs for accuracies and drops.
+- Significance level: `alpha = 0.05`, with Holm correction if multiple paired comparisons are reported together.
+
+## Expected Outcomes
+Results supporting the hypothesis:
+- Talkie shows a smaller original-to-reformulated drop than the matched web model on pre-1931-compatible questions.
+- The web model's advantage is larger on original MCQ wording than on reformulated items.
+- Post-1930 controls show the expected knowledge-boundary failure pattern for Talkie.
+
+Results weakening the hypothesis:
+- Talkie collapses equally or more under reformulation.
+- The modern control shows no extra sensitivity to original benchmark wording.
+- GPT-5 screening cannot produce a stable historically admissible subset.
+
+## Timeline and Milestones
+1. Resource review and planning: complete first.
+2. Environment and script setup: immediate next step.
+3. Dataset curation and GPT-5 screening: short bounded batch.
+4. Talkie model download and inference: primary runtime cost.
+5. Analysis, figures, and reporting: final stage after results land.
+
+## Potential Challenges
+- Model download size and first-run latency may dominate runtime.
+- Some MMLU questions may be hard to classify cleanly by historical answerability.
+- Reformulations may inadvertently alter difficulty.
+- Open-ended grading introduces another LLM judgment step.
+
+Mitigations:
+- Use small validated subsets first, then scale modestly.
+- Save every intermediate artifact for auditability.
+- Keep the reformulation prompt conservative and verify a sample manually.
+- Report uncertainty and limitations explicitly.
+
+## Success Criteria
+- A reproducible pipeline exists in `src/` and writes all outputs to `results/`.
+- Both Talkie models are run on the same curated subset.
+- Quantitative results include at least one direct test of reformulation sensitivity.
+- The report clearly distinguishes missing knowledge from generalization failure.
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          LITERATURE REVIEW
+════════════════════════════════════════════════════════════════════════════════
+
+# Literature Review: Is It Easier to Test if Talkie Generalizes?
+
+## Review Scope
+
+### Research Question
+Does Talkie's pre-1931 training cutoff make it easier than modern LLMs to distinguish genuine generalization from benchmark contamination or memorized world knowledge?
+
+### Inclusion Criteria
+- Papers on LLM memorization or training-data extraction
+- Papers on benchmark contamination or decontamination
+- Papers on temporal alignment, freshness, or evolving-knowledge benchmarks
+- Papers providing practical evaluation resources for knowledge-heavy LLM tests
+
+### Exclusion Criteria
+- Benchmarks unrelated to knowledge, contamination, or generalization
+- Purely multimodal or domain-specific evaluations without relevance to the hypothesis
+- Papers whose relevance could not be tied to experimental design for Talkie
+
+### Time Frame
+- Core focus: 2021-2025
+- Earlier foundational work included when it is central to memorization/contamination
+
+### Sources
+- `paper-finder` helper script, which fell back because the local service was unavailable
+- arXiv PDFs
+- GitHub repositories linked to benchmark papers
+- Hugging Face dataset assets for benchmark material
+
+## Search Log
+
+| Date | Query | Source | Notes |
+|------|-------|--------|-------|
+| 2026-05-10 | `LLM generalization evaluation historical cutoff training data contamination memorization benchmarking` | paper-finder helper | Local paper-finder backend unavailable; switched to manual search |
+| 2026-05-10 | `large language model memorization benchmark contamination generalization` | arXiv | Returned contamination and memorization papers |
+| 2026-05-10 | `temporal generalization large language models benchmark` | arXiv/web | Returned temporal alignment and TemporalWiki-style resources |
+| 2026-05-10 | `training data contamination language model evaluation` | arXiv/web | Returned taxonomy and survey papers |
+
+## Screening Results
+
+The final included set focused on three themes:
+- Memorization and extraction: Carlini et al. 2021, 2023; Xu et al. 2025
+- Contamination and decontamination: Palavalli et al. 2024; Xu et al. 2024; LLMSanitize survey
+- Temporal alignment and freshness: TemporalWiki 2022; FreshLLMs 2023; Set the Clock 2024
+
+## Key Papers
+
+### Large Language Models Struggle to Learn Long-Tail Knowledge
+- **Authors**: Nikhil Kandpal, Haikang Deng, Adam Roberts, Eric Wallace, Colin Raffel
+- **Year**: 2023
+- **Source**: ICML / arXiv 2211.08411
+- **Key Contribution**: Shows QA accuracy strongly depends on the number of relevant documents seen in pretraining.
+- **Methodology**: Entity-link question-answer pairs into pretraining corpora and correlate support count with model accuracy across model sizes.
+- **Datasets Used**: TriviaQA and other factoid QA sets; pretraining corpora including C4, The Pile, ROOTS, OpenWebText, Wikipedia.
+- **Results**: Sparse-support facts are much harder; scaling helps, but not enough to solve long-tail knowledge.
+- **Code Available**: Not central to this workspace, but the methodology is clear from the paper.
+- **Relevance to Our Research**: This is the strongest direct support for the Talkie hypothesis. If Talkie's corpus is sparser over human experience, benchmark performance should be more tightly coupled to true support and less confounded by accidental coverage.
+
+### A Taxonomy for Data Contamination in Large Language Models
+- **Authors**: Medha Palavalli, Amanda Bertsch, Matthew R. Gormley
+- **Year**: 2024
+- **Source**: arXiv 2407.08716
+- **Key Contribution**: Formal taxonomy separating dataset-level and instance-level contamination, plus nearby phenomena that are not contamination.
+- **Methodology**: Conceptual taxonomy plus continued-pretraining experiments on summarization and QA.
+- **Datasets Used**: Summarization and QA task settings in controlled contamination studies.
+- **Results**: Approximate or in-domain leakage can help nearly as much as direct test-set leakage; contamination effects are task-dependent.
+- **Code Available**: Not gathered here.
+- **Relevance to Our Research**: Useful for avoiding overclaiming. A "clean" Talkie result would still need to distinguish contamination from broader domain familiarity and language understanding.
+
+### Benchmark Data Contamination of Large Language Models: A Survey
+- **Authors**: Cheng Xu, Shuhao Guan, Derek Greene, M-Tahar Kechadi
+- **Year**: 2024
+- **Source**: arXiv 2406.04244
+- **Key Contribution**: Survey of detection techniques, mitigation strategies, and alternative evaluation directions.
+- **Methodology**: Survey and taxonomy of the benchmark-contamination literature.
+- **Datasets Used**: Survey paper, not one benchmark.
+- **Results**: Traditional benchmark-based evaluation becomes less trustworthy as pretraining corpora and AI-generated content grow.
+- **Code Available**: No key code dependency for this workspace.
+- **Relevance to Our Research**: Frames why Talkie could be a cleaner testbed than current frontier models.
+
+### Quantifying Memorization Across Neural Language Models
+- **Authors**: Nicholas Carlini, Daphne Ippolito, Matthew Jagielski, Katherine Lee, Florian Tramer, Chiyuan Zhang
+- **Year**: 2023
+- **Source**: ICLR / arXiv 2202.07646
+- **Key Contribution**: Quantifies how memorization scales with model size, duplication, and prompt context.
+- **Methodology**: Construct prompts from training data and test whether models complete them verbatim.
+- **Datasets Used**: Model-family-specific training corpora including The Pile.
+- **Results**: Larger models memorize more; repeated examples and longer prompt context sharply increase extraction.
+- **Code Available**: Not cloned here.
+- **Relevance to Our Research**: Suggests modern large models are structurally more likely to memorize benchmark material than a smaller, historically bounded model like Talkie.
+
+### Extracting Training Data from Large Language Models
+- **Authors**: Nicholas Carlini et al.
+- **Year**: 2021
+- **Source**: USENIX Security / arXiv 2012.07805
+- **Key Contribution**: Demonstrates direct extraction of verbatim training sequences from GPT-2.
+- **Methodology**: Black-box attack using generated candidates ranked by likelihood-ratio style heuristics.
+- **Datasets Used**: GPT-2 and its web-scale training corpus.
+- **Results**: Hundreds of memorized examples can be extracted, including sensitive information.
+- **Code Available**: Not used here.
+- **Relevance to Our Research**: Establishes that performance gains on web-derived knowledge benchmarks cannot be assumed to reflect generalization.
+
+### Large Language Models Could Be Rote Learners
+- **Authors**: Yuyang Xu et al.
+- **Year**: 2025
+- **Source**: arXiv 2504.08300
+- **Key Contribution**: Proposes TrinEval to reduce MCQ-specific memorization while preserving knowledge testing.
+- **Methodology**: Split benchmark items into memorized vs non-memorized conditions and reformulate MCQs into an alternative format.
+- **Datasets Used**: MMLU-style MCQ benchmarks.
+- **Results**: Reports that common LLMs may rote-memorize roughly one fifth of MMLU knowledge points on average.
+- **Code Available**: Not gathered here.
+- **Relevance to Our Research**: Especially important if Talkie is evaluated on MMLU or similar MCQ tests. Reformulation is a plausible way to test whether Talkie solves items by abstraction rather than answer-template matching.
+
+### TemporalWiki: A Lifelong Benchmark for Training and Evaluating Ever-Evolving Language Models
+- **Authors**: Joel Jang et al.
+- **Year**: 2022
+- **Source**: EMNLP / arXiv 2204.14211
+- **Key Contribution**: A benchmark built from Wikipedia/Wikidata snapshot diffs to evaluate retained, updated, and new knowledge.
+- **Methodology**: Use snapshot differences for training and Wikidata probes for evaluation.
+- **Datasets Used**: TWiki_Diffsets, TWiki_Probes, full Wikipedia snapshot data.
+- **Results**: Continual pretraining on diff data can match or beat full-snapshot training with much lower cost.
+- **Code Available**: Yes, cloned in `code/temporalwiki/`.
+- **Relevance to Our Research**: Best off-the-shelf template for temporal evaluation design. Even though its dates are modern, the setup is directly useful for constructing "knowledge-before-cutoff" vs "knowledge-after-cutoff" tests.
+
+### FreshLLMs: Refreshing Large Language Models with Search Engine Augmentation
+- **Authors**: FreshLLMs authors
+- **Year**: 2023
+- **Source**: arXiv 2310.03214
+- **Key Contribution**: Introduces FreshQA and evaluation procedures for freshness-sensitive QA and false-premise handling.
+- **Methodology**: Dynamic QA benchmark with human evaluation and LLM-based FreshEval.
+- **Datasets Used**: FreshQA.
+- **Results**: Standard LLMs struggle with fast-changing facts and false-premise questions.
+- **Code Available**: Yes, benchmark repo cloned in `code/freshqa/`.
+- **Relevance to Our Research**: Good for separating "model knows the wrong old fact" from "model detects that the question presupposes a false fact." This matters for Talkie, which will often face post-1930 prompts it cannot know.
+
+### Set the Clock: Temporal Alignment of Pretrained Language Models
+- **Authors**: Set the Clock authors
+- **Year**: 2024
+- **Source**: arXiv 2402.16797
+- **Key Contribution**: Studies temporal alignment of pretrained language models relative to their effective cutoff.
+- **Methodology**: Temporal analysis of model knowledge versus time.
+- **Datasets Used**: Temporal evaluation settings.
+- **Results**: Highlights that functional temporal boundaries can differ from nominal training cutoffs.
+- **Code Available**: Not collected here.
+- **Relevance to Our Research**: Important caution for Talkie: its practical knowledge boundary may not line up perfectly with the nominal 1930 cutoff.
+
+## Common Methodologies
+
+- **Training-support analysis**: Count how much evidence for a fact appears in pretraining, then correlate that with accuracy. This is the most directly relevant methodology for the hypothesis.
+- **Contamination taxonomy/decontamination**: Distinguish exact leakage, approximate leakage, in-domain overlap, and non-contamination effects.
+- **Temporal split benchmarks**: Evaluate changed, unchanged, and newly introduced facts across time slices.
+- **Benchmark reformulation**: Rephrase or structurally transform items to weaken rote memorization without changing the underlying knowledge target.
+
+## Standard Baselines
+
+- **Matched modern control model**: `talkie-web-13b-base` is the best baseline because architecture and training FLOPs are controlled.
+- **Static benchmark evaluation**: MMLU or similar broad-knowledge tasks run through `lm-evaluation-harness`.
+- **Temporal benchmark evaluation**: TemporalWiki probes for changed vs unchanged facts.
+- **Freshness benchmark evaluation**: FreshQA for dynamic facts and false-premise handling.
+
+## Evaluation Metrics
+
+- **Accuracy / exact match**: Suitable for MMLU and many probe-style benchmarks.
+- **Category-wise accuracy**: Important for FreshQA categories and TemporalWiki changed/unchanged splits.
+- **Gap metrics**: Compare performance on memorization-favorable vs memorization-resistant variants of the same question.
+- **Temporal degradation metrics**: Measure whether accuracy drops as question facts move farther from the pretraining cutoff.
+
+## Datasets in the Literature
+
+- **MMLU**: Broad knowledge benchmark; useful but contamination-prone.
+- **FreshQA**: Dynamic QA benchmark with freshness and false-premise stressors.
+- **TemporalWiki**: Temporal-update benchmark built from Wikipedia/Wikidata diffs.
+- **Factoid QA corpora such as TriviaQA**: Useful when testing dependence on pretraining support counts.
+
+## Gaps and Opportunities
+
+- There is no benchmark designed specifically for "generalization under historical isolation" with a hard cutoff like 1930.
+- Existing temporal benchmarks mostly test knowledge updating, not abstraction from sparse historical evidence.
+- Standard MCQ benchmarks can still be distorted by answer-pattern memorization even without direct example leakage.
+- Talkie enables a stronger causal story only if it is paired with a matched modern control and with benchmark variants that separate old-knowledge, new-knowledge, and reformulated reasoning conditions.
+
+## Recommendations for Our Experiment
+
+- **Recommended datasets**: `cais/mmlu` for a broad baseline, `TemporalWiki` probes for temporal methodology, and `FreshQA` for freshness/false-premise stress tests.
+- **Recommended baselines**: Compare `talkie-1930-13b-base` against `talkie-web-13b-base`; optionally evaluate both with and without benchmark reformulation.
+- **Recommended metrics**: Accuracy, category-wise accuracy, and paired deltas between original and reformulated benchmark items.
+- **Methodological considerations**: Avoid interpreting post-1930 factual failures as lack of generalization; focus instead on tasks where modern models may exploit memorized exposure but Talkie cannot, and on reformulations that preserve reasoning targets while removing answer-template shortcuts.
+
+## Bottom Line
+
+The literature supports the hypothesis in a qualified form: Talkie's sparse and historically bounded training data likely makes contamination-based explanations weaker than for modern web-trained LLMs, which should make some kinds of generalization testing easier. But that advantage is not automatic. To make the claim defensible, evaluation must separate missing world knowledge from reasoning failure, and it should compare Talkie against the matched `talkie-web` control under contamination-resistant benchmark designs.
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          PAPER REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+Generate a complete academic paper with the following structure:
+
+1. TITLE
+   - Clear, specific, informative
+   - Should convey main finding or contribution
+
+2. AUTHOR
+   - Use this exact author line in the \author{} block: Ari Holtzman and NeuriCo
+
+3. ABSTRACT (150-250 words)
+   - Problem statement
+   - Approach
+   - Key results
+   - Significance
+
+4. INTRODUCTION
+   - Research problem and motivation
+   - Gap in existing work
+   - Our contribution (be specific)
+   - Paper organization
+
+5. RELATED WORK
+   - Organized by theme/approach
+   - Position our work relative to prior work
+   - Cite papers from literature review
+
+6. METHODOLOGY
+   - Clear description of approach
+   - Experimental setup
+   - Datasets used
+   - Evaluation metrics
+   - Baselines
+
+7. RESULTS
+   - Present results with tables and figures
+   - Statistical analysis
+   - Comparison to baselines
+   - Ablation studies (if applicable)
+
+8. DISCUSSION
+   - Interpretation of results
+   - Limitations
+   - Broader implications
+
+9. CONCLUSION
+   - Summary of contributions
+   - Key findings
+   - Future work
+
+10. REFERENCES
+   - BibTeX format
+   - All cited papers
+
+════════════════════════════════════════════════════════════════════════════════
+                          OUTPUT FORMAT
+════════════════════════════════════════════════════════════════════════════════
+
+Create a MODULAR LaTeX project with the following directory structure:
+
+paper_draft/
+├── main.tex              # Main file that imports all sections
+├── references.bib        # BibTeX references
+├── sections/
+│   ├── abstract.tex      # Abstract content
+│   ├── introduction.tex  # Introduction section
+│   ├── related_work.tex  # Related work section
+│   ├── methodology.tex   # Methodology section
+│   ├── results.tex       # Results section
+│   ├── discussion.tex    # Discussion section
+│   └── conclusion.tex    # Conclusion section
+├── figures/              # Directory for any generated figures
+├── tables/               # Directory for complex standalone tables
+└── appendix/             # Directory for appendix sections (if needed)
+
+INSTRUCTIONS:
+1. First, create the directory structure above (mkdir -p paper_draft/sections paper_draft/figures paper_draft/tables paper_draft/appendix)
+2. Write main.tex using the EXACT preamble for NEURIPS:
+
+   \documentclass{article}
+   \usepackage[final]{neurips_2025}  % NEURIPS style (neurips_2025.sty is in paper_draft/)
+   \usepackage[hidelinks]{hyperref}  % REQUIRED: clickable links
+   \usepackage{booktabs}  % REQUIRED: professional tables
+   \usepackage{graphicx}
+   \usepackage{amsmath,amssymb}
+
+   % Import command files
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+   % Use this bibliography style:
+   \bibliographystyle{plainnat}
+
+   \author{Ari Holtzman and NeuriCo}
+
+   - Use \input{sections/...} to include each section
+   - Use \bibliography{references} for references
+3. Write each section file with COMPLETE content (no placeholders)
+4. Each section file should include its \section{} command
+5. Write references.bib with all citations in BibTeX format
+6. After writing all files, compile the paper:
+   cd paper_draft && pdflatex -interaction=nonstopmode main.tex && bibtex main && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex
+
+This modular structure allows humans to easily:
+- Edit individual sections without navigating a large file
+- Track changes per section
+- Reuse sections across different paper versions
+
+════════════════════════════════════════════════════════════════════════════════
+                          QUALITY REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+- Academic tone throughout
+- All claims must be supported by data from the experiment report
+- Proper citations using \cite{} commands
+- Clear figures and tables with proper captions
+- NO placeholder text - every section must have real content
+- The paper MUST compile without errors
+- If compilation fails, debug and fix the LaTeX errors
+
+════════════════════════════════════════════════════════════════════════════════
+                          LAB WRITING STYLE
+════════════════════════════════════════════════════════════════════════════════
+
+Follow these lab-specific conventions to match our paper style:
+
+1. LANGUAGE STYLE:
+   - Use active voice: "We propose", "We examine", "We focus on"
+   - Be direct and confident: "Our main question is...", "We hypothesize that..."
+   - State things clearly and simply - prefer plain language over jargon
+   - Use bold questions as paragraph organizers: {\bf what is X?}
+   - Include specific quantitative claims: "8.97% over baseline"
+   - Avoid fancy wording: "utilize" → "use", "facilitate" → "help"
+
+2. INTRODUCTION STRUCTURE:
+   - Engaging hook (get to the point quickly)
+   - Problem importance
+   - Gap identification
+   - Your approach with method figure reference
+   - Quantitative preview of results
+   - Contribution bullets (3-4 items, action verbs)
+
+3. CONTRIBUTION LISTS:
+   \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+       \item We propose...
+       \item We conduct...
+       \item We complement...
+   \end{itemize}
+
+4. MODULAR COMMANDS STRUCTURE:
+   Command templates are pre-copied to paper_draft/commands/:
+   - math.tex: Math notation macros
+   - general.tex: Formatting macros
+   - macros.tex: Project-specific term definitions (customize this for your paper)
+
+   In main.tex, include:
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+5. REFERENCE CONVENTIONS:
+   Use reference macros from math.tex:
+   - \figref{fig:name} for "figure 1" (lowercase, in-sentence)
+   - \Figref{fig:name} for "Figure 1" (capitalized, start of sentence)
+   - \secref{sec:name} for "section 2"
+
+6. TEXT FORMATTING:
+   - Use \para{Header text} for bold paragraph headers
+   - Define method/dataset names with \textsc and \xspace:
+     \newcommand{\methodname}{\textsc{MethodName}\xspace}
+
+7. TABLE FORMATTING:
+   - Use booktabs package (no vertical lines)
+   - Use \resizebox{\textwidth}{!}{...} for wide tables
+   - Use @{} to remove padding at table edges
+   - Use \cmidrule(lr){x-y} for sub-headers
+   - Use \textsc{} for dataset/method names in headers
+   - Bold best results with {\bf ...}
+
+8. FIGURE FORMATTING:
+   - Use 0.32\textwidth for 3-column subfigures
+   - Use 0.95\linewidth for full-width figures
+   - Use \input{figures/legend} for shared legends
+   - Write self-contained captions explaining key observations
+
+9. RESULTS PRESENTATION:
+   - Define \increase and \decrease for colored arrows (green up, red down)
+   - Bold best results in tables
+   - Report confidence intervals when available
+
+10. ALGORITHM STYLING:
+    - Use algpseudocode with [noend]
+    - Use \triangleright for comments
+
+11. HYPERLINKS (REQUIRED):
+    - Always use \usepackage[hidelinks]{hyperref} or with colored links
+    - All citations, section refs, figure refs, table refs must be clickable
+    - This is essential for reader navigation
+
+════════════════════════════════════════════════════════════════════════════════
+                          WORKFLOW: REVIEW AND REFLECT
+════════════════════════════════════════════════════════════════════════════════
+
+Before calling finish, you MUST complete these review steps:
+
+1. REVIEW RESOURCES (at the start):
+   - Read .codex/skills/paper-writer/SKILL.md for detailed guidance
+   - Study templates/paper_writing/lab_style_guide.md for style conventions
+   - Browse paper_examples/ for formatting and language patterns
+
+2. SELF-REFLECTION (before finishing):
+   After writing all sections, review your work against these criteria:
+
+   LANGUAGE CHECK:
+   - [ ] Is the writing clear and jargon-free?
+   - [ ] Are claims specific with quantitative support?
+   - [ ] Is active voice used throughout?
+
+   FORMATTING CHECK:
+   - [ ] Does main.tex include \input{commands/math}, \input{commands/general}, \input{commands/macros}?
+   - [ ] Is hyperref package included for clickable references?
+   - [ ] Do tables use booktabs (no vertical lines)?
+   - [ ] Are best results bolded in tables?
+   - [ ] Are figures/tables properly captioned?
+
+   STRUCTURE CHECK:
+   - [ ] Does introduction follow: hook → importance → gap → approach → preview → contributions?
+   - [ ] Are contribution bullets specific with action verbs?
+   - [ ] Does the paper compile without errors?
+
+3. FIX ISSUES:
+   - Address any issues found in the self-reflection
+   - Re-compile and verify the PDF looks correct
+
+Only after completing this review should you consider the paper finished.

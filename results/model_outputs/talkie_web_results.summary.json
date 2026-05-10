@@ -1,0 +1,9 @@
+{
+  "seed": 42,
+  "device": "cuda:1",
+  "cache_dir": "artifacts/hf_cache",
+  "models": [
+    "talkie-web-13b-base"
+  ],
+  "num_items": 48
+}

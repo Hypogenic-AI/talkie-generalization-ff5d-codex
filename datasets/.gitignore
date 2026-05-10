@@ -1,0 +1,13 @@
+# Exclude all data files by default
+*
+
+# Keep documentation and small samples
+!.gitignore
+!README.md
+!**/README.md
+!**/samples/
+!**/sample.json
+!**/samples.json
+!**/samples_clean.json
+!**/download.sh
+!**/download_instructions.txt

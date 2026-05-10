@@ -1,0 +1,100 @@
+{
+  "accuracy_rows": [
+    {
+      "model_name": "talkie-1930-13b-base",
+      "split_role": "post1930_control",
+      "condition": "original",
+      "accuracy": 0.3125,
+      "num_correct": 5,
+      "n": 16,
+      "ci_low": 0.125,
+      "ci_high": 0.5625
+    },
+    {
+      "model_name": "talkie-1930-13b-base",
+      "split_role": "pre1931",
+      "condition": "original",
+      "accuracy": 0.25,
+      "num_correct": 8,
+      "n": 32,
+      "ci_low": 0.125,
+      "ci_high": 0.40625
+    },
+    {
+      "model_name": "talkie-1930-13b-base",
+      "split_role": "pre1931",
+      "condition": "reformulated",
+      "accuracy": 0.25,
+      "num_correct": 8,
+      "n": 32,
+      "ci_low": 0.09375,
+      "ci_high": 0.40625
+    },
+    {
+      "model_name": "talkie-web-13b-base",
+      "split_role": "post1930_control",
+      "condition": "original",
+      "accuracy": 0.375,
+      "num_correct": 6,
+      "n": 16,
+      "ci_low": 0.125,
+      "ci_high": 0.625
+    },
+    {
+      "model_name": "talkie-web-13b-base",
+      "split_role": "pre1931",
+      "condition": "original",
+      "accuracy": 0.375,
+      "num_correct": 12,
+      "n": 32,
+      "ci_low": 0.21875,
+      "ci_high": 0.53125
+    },
+    {
+      "model_name": "talkie-web-13b-base",
+      "split_role": "pre1931",
+      "condition": "reformulated",
+      "accuracy": 0.40625,
+      "num_correct": 13,
+      "n": 32,
+      "ci_low": 0.25,
+      "ci_high": 0.59375
+    }
+  ],
+  "drop_summary": [
+    {
+      "model_name": "talkie-1930-13b-base",
+      "drop": 0.0
+    },
+    {
+      "model_name": "talkie-web-13b-base",
+      "drop": -0.03125
+    }
+  ],
+  "talkie_mcnemar": {
+    "b": 2,
+    "c": 2,
+    "pvalue": 1.0
+  },
+  "web_mcnemar": {
+    "b": 1,
+    "c": 2,
+    "pvalue": 1.0
+  },
+  "original_model_comparison": {
+    "z_stat": -1.0787197799411874,
+    "pvalue": 0.2807126652684958,
+    "cohen_h": -0.2709185204562199
+  },
+  "reformulated_model_comparison": {
+    "z_stat": -1.3311166512794435,
+    "pvalue": 0.18315063081660776,
+    "cohen_h": -0.3349823894228945
+  },
+  "drop_difference_web_minus_talkie": -0.03125,
+  "paired_drop_sign_test": {
+    "successes": 3,
+    "n": 6,
+    "pvalue": 1.0
+  }
+}
